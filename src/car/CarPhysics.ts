@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROAD_HALF_WIDTH, type Track } from './track';
+import type { Track } from '../world/track';
 
 export interface CarInput {
   throttle: number;
@@ -9,16 +9,26 @@ export interface CarInput {
   nitro: boolean;
 }
 
+export interface Obstacle {
+  x: number;
+  z: number;
+  radius: number;
+}
+
 const ENGINE_ACCEL = 17;
 const BOOST_ACCEL = 26;
 const BRAKE_FORCE = 36;
 const MAX_SPEED = 47;
 const MAX_BOOST_SPEED = 63;
 const REVERSE_SPEED = -13;
-const CAR_HALF_WIDTH = 0.95;
+export const CAR_HALF_WIDTH = 0.95;
+export const CAR_RADIUS = 1.15;
 
-/** Arcade car physics: grip/slip model with a soft wall constraint on the track. */
-export class CarController {
+/**
+ * Arcade grip/slip physics with a soft wall constraint that follows the real
+ * street width, plus circular obstacles (roundabout island, cows, parked autos).
+ */
+export class CarPhysics {
   readonly position = new THREE.Vector2();
   readonly velocity = new THREE.Vector2();
   heading = 0;
@@ -27,15 +37,21 @@ export class CarController {
   speedKmh = 0;
   arc = 0;
   lateralOffset = 0;
+  halfWidth = 8;
   nitro = 1;
   boosting = false;
   drifting = false;
   scraping = false;
+  hitObstacle = false;
   private hint = 0;
-  private wallHitAt = 0;
+  private obstacles: Obstacle[] = [];
 
   constructor(private readonly track: Track) {
     this.reset();
+  }
+
+  setObstacles(obstacles: Obstacle[]): void {
+    this.obstacles = obstacles;
   }
 
   reset(): void {
@@ -48,6 +64,7 @@ export class CarController {
     this.speedKmh = 0;
     this.arc = 0;
     this.lateralOffset = 0;
+    this.halfWidth = start.halfWidth;
     this.nitro = 1;
     this.boosting = false;
     this.drifting = false;
@@ -63,13 +80,6 @@ export class CarController {
     return Math.cos(this.heading);
   }
 
-  /** True once per wall strike (used for camera shake + sparks). */
-  consumeWallHit(): boolean {
-    if (this.wallHitAt <= 0) return false;
-    this.wallHitAt = 0;
-    return true;
-  }
-
   update(dt: number, input: CarInput): void {
     const fx = this.forwardX;
     const fz = this.forwardZ;
@@ -79,7 +89,6 @@ export class CarController {
     let vF = this.velocity.x * fx + this.velocity.y * fz;
     let vL = this.velocity.x * rx + this.velocity.y * rz;
 
-    // engine / brakes
     if (input.throttle > 0) {
       vF += ENGINE_ACCEL * input.throttle * dt * (1 - Math.min(1, Math.abs(vF) / MAX_SPEED) * 0.75);
     }
@@ -88,11 +97,9 @@ export class CarController {
       else vF = Math.max(REVERSE_SPEED, vF - 11 * input.brake * dt);
     }
 
-    // rolling resistance + aero drag
     const roll = 1.4 * dt + Math.abs(vF) * 0.03 * dt;
     vF -= Math.sign(vF) * Math.min(Math.abs(vF), roll);
 
-    // nitro
     this.boosting = input.nitro && this.nitro > 0.02 && vF > 2;
     if (this.boosting) {
       vF += BOOST_ACCEL * dt;
@@ -104,32 +111,29 @@ export class CarController {
     const topSpeed = this.boosting ? MAX_BOOST_SPEED : MAX_SPEED;
     vF = THREE.MathUtils.clamp(vF, REVERSE_SPEED, topSpeed);
 
-    // lateral grip (low grip while the handbrake is held = drift)
     const grip = input.drift ? 2.1 : Math.abs(vF) > 28 ? 5.2 : 9.5;
     vL *= Math.exp(-grip * dt);
     if (input.drift) vF *= Math.exp(-0.1 * dt);
 
-    // steering
     const speedFactor = THREE.MathUtils.clamp(Math.abs(vF) / 12, 0, 1);
     const highSpeedDamp = 1 - Math.min(Math.abs(vF) / 105, 0.52);
-    const turn = input.steer * 2.05 * speedFactor * highSpeedDamp * Math.sign(vF || 1);
-    this.heading += turn * dt;
-
-    // handbrake yaw assist gives the car that loose rear end
+    this.heading += input.steer * 2.05 * speedFactor * highSpeedDamp * Math.sign(vF || 1) * dt;
     if (input.drift) this.heading += input.steer * 0.55 * speedFactor * dt;
 
-    // rebuild the world-space velocity from the new heading
     this.velocity.set(fx * vF + rx * vL, fz * vF + rz * vL);
     this.position.x += this.velocity.x * dt;
     this.position.y += this.velocity.y * dt;
 
-    // keep the car inside the street
+    this.hitObstacle = false;
+
+    // ---- track limits (width changes with the street) ---------------------
     const proj = this.track.project(this.position.x, this.position.y, this.hint);
     this.hint = proj.index;
     this.arc = proj.arc;
     this.lateralOffset = proj.lateral;
+    this.halfWidth = proj.sample.halfWidth;
 
-    const limit = ROAD_HALF_WIDTH - CAR_HALF_WIDTH;
+    const limit = proj.sample.halfWidth - CAR_HALF_WIDTH;
     this.scraping = false;
     if (Math.abs(proj.lateral) > limit) {
       const sign = Math.sign(proj.lateral);
@@ -146,15 +150,35 @@ export class CarController {
       const scrub = 1 - Math.min(0.6, Math.abs(outward) * 0.05);
       this.velocity.x *= scrub;
       this.velocity.y *= scrub;
-      this.scraping = Math.abs(this.forwardSpeed) > 6;
-      if (this.scraping) this.wallHitAt = performance.now();
+      this.scraping = Math.abs(outward) > 4;
     }
 
-    // expose the resolved state
+    // ---- solid obstacles --------------------------------------------------
+    for (const obstacle of this.obstacles) {
+      const dx = this.position.x - obstacle.x;
+      const dz = this.position.y - obstacle.z;
+      const minDist = obstacle.radius + CAR_RADIUS;
+      const dist = Math.hypot(dx, dz);
+      if (dist < minDist && dist > 0.0001) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        this.position.x = obstacle.x + nx * minDist;
+        this.position.y = obstacle.z + nz * minDist;
+        const into = this.velocity.x * nx + this.velocity.y * nz;
+        if (into < 0) {
+          this.velocity.x -= nx * into * 1.5;
+          this.velocity.y -= nz * into * 1.5;
+        }
+        this.velocity.multiplyScalar(0.55);
+        this.hitObstacle = true;
+        this.scraping = true;
+      }
+    }
+
     const nfx = this.forwardX;
     const nfz = this.forwardZ;
     this.forwardSpeed = this.velocity.x * nfx + this.velocity.y * nfz;
-    this.lateralSpeed = this.velocity.x * Math.cos(this.heading) + this.velocity.y * -Math.sin(this.heading);
+    this.lateralSpeed = this.velocity.x * Math.cos(this.heading) - this.velocity.y * Math.sin(this.heading);
     this.speedKmh = this.velocity.length() * 3.6;
     this.drifting = Math.abs(this.lateralSpeed) > 4.5 && this.speedKmh > 45;
   }
