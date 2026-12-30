@@ -90,7 +90,7 @@ async function init() {
     world.timestep = dt;
     world.step();
 
-    player.update(camYaw);
+    player.update(dt, camYaw);
     lighting.followPlayer(player.position.x, player.position.z);
     sunDir.subVectors(lighting.sun.position, lighting.sun.target.position).normalize();
     wetStreet.update(clock.elapsedTime, sunDir, lighting.sun.color);

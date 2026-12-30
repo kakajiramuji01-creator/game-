@@ -42,6 +42,9 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
       const h = havelis.build(side * 8, z, -side * Math.PI / 2, 3 + (i % 3 === 0 ? 1 : 0), i);
       world.createCollider(
         RAPIER.ColliderDesc.cuboid(3, h / 2, 3.3).setTranslation(side * 11, h / 2, z));
+      // Chabutra — character controller is autostep se is par chadh sakta hai
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(0.28, 0.12, 3.3).setTranslation(side * 7.75, 0.12, z));
       sign(names[i % names.length], side * 7.5, 3, z, -side * Math.PI / 2);
 
       // Baked contact-AO: haveli ke neeche gali mein imli chhaya
