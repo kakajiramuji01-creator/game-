@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>हवेली गली — Haveli Gali</title>
+    <style>
+      html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #87b5d6; }
+      #app, #app canvas { width: 100%; height: 100%; display: block; }
+      .ui {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        font-family: system-ui, sans-serif; color: #fff; text-align: center;
+        text-shadow: 0 2px 6px rgba(0,0,0,.55); pointer-events: none; z-index: 10;
+      }
+      #title { top: 14px; font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+      #hint {
+        top: 50%; transform: translate(-50%, -50%);
+        background: rgba(20, 20, 30, .55); padding: 14px 22px; border-radius: 12px;
+        font-size: 16px; line-height: 1.6;
+      }
+      #loading { top: 50%; transform: translate(-50%, -50%); font-size: 18px; }
+      #keys {
+        bottom: 12px; font-size: 13px; opacity: .85;
+        background: rgba(20, 20, 30, .4); padding: 6px 14px; border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div class="ui" id="title">🏠 हवेली गली</div>
+    <div class="ui" id="loading">लोड हो रहा है…</div>
+    <div class="ui" id="hint" style="display:none">
+      खेलने के लिए क्लिक करें<br />
+      <small>Mouse — camera &nbsp;•&nbsp; WASD — chalana &nbsp;•&nbsp; Space — koodna</small>
+    </div>
+    <div class="ui" id="keys">WASD — chalana &nbsp;•&nbsp; Space — koodna &nbsp;•&nbsp; Mouse — camera</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
