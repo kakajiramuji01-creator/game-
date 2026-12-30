@@ -59,6 +59,9 @@ export class Player {
   private jumpBuffer = 0;
   private landSquash = 0;
   private t = 0;
+  private isRunningNow = false;
+  private groundedNow = true;
+  onLand?: () => void;
 
   constructor(scene: THREE.Scene, world: RAPIER.World) {
     // Kinematic character controller: walls par slide, autostep (chabutra), snap-to-ground
@@ -280,6 +283,7 @@ export class Player {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) move.sub(r);
 
     const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    this.isRunningNow = running;
     const targetSpeed = move.lengthSq() > 0 ? (running ? RUN : WALK) : 0;
     if (move.lengthSq() > 0) {
       move.normalize().multiplyScalar(targetSpeed);
@@ -315,11 +319,15 @@ export class Player {
     const grounded = this.controller.computedGrounded();
 
     if (grounded) {
-      if (!this.wasGrounded && this.vel.y < -2) this.landSquash = 1;
+      if (!this.wasGrounded && this.vel.y < -2) {
+        this.landSquash = 1;
+        this.onLand?.();
+      }
       this.groundTime = 0.1;
       if (this.vel.y < 0) this.vel.y = 0;
     }
     this.wasGrounded = grounded;
+    this.groundedNow = grounded;
 
     this.body.setTranslation({
       x: p.x + m.x, y: p.y + m.y, z: p.z + m.z,
@@ -338,5 +346,17 @@ export class Player {
 
   get position() {
     return this.body.translation();
+  }
+  get speed() {
+    return Math.hypot(this.vel.x, this.vel.z);
+  }
+  get isRunning() {
+    return this.isRunningNow && this.speed > WALK * 0.8;
+  }
+  get grounded() {
+    return this.groundedNow;
+  }
+  get strideDistance() {
+    return this.stride;
   }
 }

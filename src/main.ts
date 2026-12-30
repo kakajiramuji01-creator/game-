@@ -4,6 +4,7 @@ import { buildMap } from './world/map';
 import { setupLighting } from './world/lighting';
 import { createDynamicEnvironment } from './world/reflections';
 import { Player } from './player';
+import { createPostFX, CameraDirector } from './cinematic';
 
 async function init() {
   await RAPIER.init();
@@ -33,6 +34,9 @@ async function init() {
   const reflections = createDynamicEnvironment(renderer, scene, [wetStreet.reflector]);
   reflections.refresh();
   const player = new Player(scene, world);
+  const postFX = createPostFX(renderer, scene, camera);
+  const director = new CameraDirector(camera, world);
+  player.onLand = () => director.impact(0.28);
 
   // T dabane par waqt badlein: subah / shaam / sandhya
   const toast = document.getElementById('toast')!;
@@ -49,7 +53,11 @@ async function init() {
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyT') {
       showToast(labels[lighting.cyclePreset()]);
+      postFX.applyPreset(lighting.preset);
       reflections.refresh(); // naye waqt ki roshni ke saath reflections dobara bake karo
+    }
+    if (e.code === 'KeyC') {
+      showToast(director.toggle() ? '🎬 सिनेमैटिक मोड' : '🎥 सामान्य कैमरा');
     }
   });
   showToast(labels[lighting.preset]);
@@ -75,12 +83,11 @@ async function init() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    postFX.setSize(window.innerWidth, window.innerHeight);
   });
 
   document.getElementById('loading')?.remove();
 
-  const camTarget = new THREE.Vector3();
-  const camPos = new THREE.Vector3();
   const sunDir = new THREE.Vector3();
   const clock = new THREE.Clock();
 
@@ -97,19 +104,8 @@ async function init() {
     waterKund.update(dt);
     reflections.update(dt);
 
-    // Teesre vyakti wala camera (third-person follow)
-    const p = player.position;
-    camTarget.set(p.x, p.y + 1.1, p.z);
-    const dist = 7;
-    camPos.set(
-      p.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
-      p.y + 1.1 + Math.sin(camPitch) * dist,
-      p.z + Math.cos(camYaw) * Math.cos(camPitch) * dist,
-    );
-    camera.position.lerp(camPos, 1 - Math.pow(0.0001, dt));
-    camera.lookAt(camTarget);
-
-    renderer.render(scene, camera);
+    director.update(dt, player, camYaw, camPitch);
+    postFX.render(dt, director.blend);
   }
   loop();
 }
