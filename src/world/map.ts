@@ -2,10 +2,20 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Havelis } from './haveli';
 import { createSign } from './sign';
-import { groundMaterial, streetMaterial, wallMaterial } from './textures';
+import { groundMaterial, streetMaterial, wallMaterial, aoTexture, aoSpotTexture, glowTexture } from './textures';
 
 export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   const sign = createSign(scene);
+  const lamps: THREE.PointLight[] = [];
+  const aoMap = aoTexture();
+  const aoMat = new THREE.MeshBasicMaterial({
+    color: 0x1e120c, alphaMap: aoMap, transparent: true, depthWrite: false, opacity: 0.65,
+  });
+  const aoSpotMat = new THREE.MeshBasicMaterial({
+    color: 0x1e120c, alphaMap: aoSpotTexture(), transparent: true, depthWrite: false, opacity: 0.55,
+  });
+  const aoStrip = new THREE.PlaneGeometry(2.2, 6.9);
+  const aoCircle = new THREE.PlaneGeometry(3.4, 3.4);
 
   // ---- Zameen (ground) ----
   const ground = new THREE.Mesh(
@@ -39,6 +49,13 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
       world.createCollider(
         RAPIER.ColliderDesc.cuboid(3, h / 2, 3.3).setTranslation(side * 11, h / 2, z));
       sign(names[i % names.length], side * 7.5, 3, z, -side * Math.PI / 2);
+
+      // Baked contact-AO: haveli ke neeche gali mein imli chhaya
+      const ao = new THREE.Mesh(aoStrip, aoMat);
+      ao.rotation.x = -Math.PI / 2;
+      ao.rotation.z = side > 0 ? Math.PI : 0;
+      ao.position.set(side * 6.9, 0.035, z);
+      scene.add(ao);
       i++;
     }
   }
@@ -73,11 +90,18 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
     scene.add(leaf);
   }
 
+  // Ped ke neeche bhi contact AO
+  const treeAO = new THREE.Mesh(aoCircle, aoSpotMat);
+  treeAO.rotation.x = -Math.PI / 2;
+  treeAO.position.set(0, 0.035, -10);
+  scene.add(treeAO);
+
   // ---- Gali ke batti-khambhe (lamps) ----
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.6, metalness: 0.4 });
   const bulbMat = new THREE.MeshStandardMaterial({
-    color: 0xffe9a8, emissive: 0xffc94d, emissiveIntensity: 1.2,
+    color: 0xffe9a8, emissive: 0xffc94d, emissiveIntensity: 1.6,
   });
+  const glowMap = glowTexture();
   const lampZ = [25, 18, 11, 4, -20, -27, -34];
   lampZ.forEach((z, k) => {
     const side = k % 2 === 0 ? 1 : -1;
@@ -87,8 +111,24 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
     pole.castShadow = true;
     scene.add(pole);
     world.createCollider(RAPIER.ColliderDesc.cuboid(0.09, 2, 0.09).setTranslation(x, 2, z));
+
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), bulbMat);
     bulb.position.set(x, 4.15, z);
     scene.add(bulb);
+
+    // Batti ki asli roshni + glow halo (deewaron par garm bounce)
+    const light = new THREE.PointLight(0xffb85c, 2.5, 18, 2);
+    light.position.set(x, 4.1, z);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowMap, blending: THREE.AdditiveBlending, transparent: true,
+      depthWrite: false, opacity: 0.35,
+    }));
+    glow.scale.set(2.4, 2.4, 1);
+    light.add(glow);
+    light.userData.glow = glow;
+    scene.add(light);
+    lamps.push(light);
   });
+
+  return { lamps };
 }

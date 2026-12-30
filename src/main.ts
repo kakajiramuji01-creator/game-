@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { buildMap } from './world/map';
+import { setupLighting } from './world/lighting';
 import { Player } from './player';
 
 async function init() {
@@ -20,33 +20,33 @@ async function init() {
   scene.background = new THREE.Color(0x87b5d6);
   scene.fog = new THREE.Fog(0x87b5d6, 45, 130);
 
-  // PBR environment map — materials ko asli reflections / ambient roshni milti hai
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
-
   const camera = new THREE.PerspectiveCamera(
-    60, window.innerWidth / window.innerHeight, 0.1, 300,
+    60, window.innerWidth / window.innerHeight, 0.1, 400,
   );
-
-  // Roshni — din ka aasman
-  scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x8a7a5a, 0.6));
-  const sun = new THREE.DirectionalLight(0xfff2d8, 2.2);
-  sun.position.set(30, 50, 20);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -60;
-  sun.shadow.camera.right = 60;
-  sun.shadow.camera.top = 60;
-  sun.shadow.camera.bottom = -60;
-  sun.shadow.camera.far = 160;
-  scene.add(sun);
 
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = 1 / 60;
 
-  buildMap(scene, world);
+  const { lamps } = buildMap(scene, world);
+  const lighting = setupLighting(scene, renderer, lamps);
   const player = new Player(scene, world);
+
+  // T dabane par waqt badlein: subah / shaam / sandhya
+  const toast = document.getElementById('toast')!;
+  let toastTimer = 0;
+  const labels: Record<string, string> = {
+    subah: '☀️ सुबह', shaam: '🌅 सुनहरी शाम', sandhya: '🌙 संध्या — बत्तियाँ जल गईं',
+  };
+  function showToast(msg: string) {
+    toast.textContent = msg;
+    toast.style.opacity = '1';
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => { toast.style.opacity = '0'; }, 2200);
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyT') showToast(labels[lighting.cyclePreset()]);
+  });
+  showToast(labels[lighting.preset]);
 
   // ---- Camera (mouse se ghoomana) ----
   let camYaw = 0; // khiladi gali ki taraf dekhe
@@ -87,6 +87,7 @@ async function init() {
 
     // Teesre vyakti wala camera (third-person follow)
     const p = player.position;
+    lighting.followPlayer(p.x, p.z);
     camTarget.set(p.x, p.y + 1.1, p.z);
     const dist = 7;
     camPos.set(

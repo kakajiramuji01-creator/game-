@@ -19,6 +19,10 @@
         font-size: 16px; line-height: 1.6;
       }
       #loading { top: 50%; transform: translate(-50%, -50%); font-size: 18px; }
+      #toast {
+        top: 58px; font-size: 15px; padding: 6px 16px; border-radius: 20px;
+        background: rgba(20, 20, 30, .45); transition: opacity .5s; opacity: 0;
+      }
       #keys {
         bottom: 12px; font-size: 13px; opacity: .85;
         background: rgba(20, 20, 30, .4); padding: 6px 14px; border-radius: 8px;
@@ -28,12 +32,13 @@
   <body>
     <div id="app"></div>
     <div class="ui" id="title">🏠 हवेली गली</div>
+    <div class="ui" id="toast"></div>
     <div class="ui" id="loading">लोड हो रहा है…</div>
     <div class="ui" id="hint" style="display:none">
       खेलने के लिए क्लिक करें<br />
-      <small>Mouse — camera &nbsp;•&nbsp; WASD — chalana &nbsp;•&nbsp; Space — koodna</small>
+      <small>Mouse — camera &nbsp;•&nbsp; WASD — chalana &nbsp;•&nbsp; Space — koodna &nbsp;•&nbsp; T — waqt badlein</small>
     </div>
-    <div class="ui" id="keys">WASD — chalana &nbsp;•&nbsp; Space — koodna &nbsp;•&nbsp; Mouse — camera</div>
+    <div class="ui" id="keys">WASD — chalana &nbsp;•&nbsp; Space — koodna &nbsp;•&nbsp; Mouse — camera &nbsp;•&nbsp; T — subah / shaam / sandhya</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -267,3 +267,49 @@ export function wallMaterial() {
 export function woodMaterial() {
   return pbr({ map: toTexture(wood(), 1), roughness: 0.95, roughBase: 175, roughSpread: 45, bump: 0.6 });
 }
+
+/** Baked contact-AO (imli hue chhaya) ke liye grayscale alpha gradient. */
+export function aoTexture() {
+  const c = makeCanvas(128, 128);
+  const ctx = c.getContext('2d')!;
+  // alphaMap green channel padhta hai: safed = opaque chhaya, kala = transparent
+  const g = ctx.createLinearGradient(0, 0, 128, 0);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.3, '#888888');
+  g.addColorStop(1, '#000000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+/** Ped / khambhe ke neeche gol contact AO. */
+export function aoSpotTexture() {
+  const c = makeCanvas(128, 128);
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.45, '#777777');
+  g.addColorStop(1, '#000000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+/** Lamp ki roshni ka glow halo (sprite). */
+export function glowTexture() {
+  const c = makeCanvas(128, 128);
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,240,190,1)');
+  g.addColorStop(0.25, 'rgba(255,200,110,0.55)');
+  g.addColorStop(1, 'rgba(255,160,60,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
