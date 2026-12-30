@@ -26,6 +26,11 @@ interface Dust {
   maxLife: number;
 }
 
+// QC: per-frame scratch vectors (GC pressure kam)
+const _f = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _move = new THREE.Vector3();
+
 function limb(mat: THREE.Material, w: number, h: number, d: number, y: number) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.y = y;
@@ -62,6 +67,8 @@ export class Player {
   private isRunningNow = false;
   private groundedNow = true;
   onLand?: () => void;
+  onStep?: (running: boolean) => void;
+  onJump?: () => void;
 
   constructor(scene: THREE.Scene, world: RAPIER.World) {
     // Kinematic character controller: walls par slide, autostep (chabutra), snap-to-ground
@@ -213,6 +220,7 @@ export class Player {
       if (Math.floor(this.stride / Math.PI) !== this.lastStep) {
         this.lastStep = Math.floor(this.stride / Math.PI);
         this.spawnDust();
+        this.onStep?.(running);
       }
     }
 
@@ -274,13 +282,13 @@ export class Player {
   }
 
   update(dt: number, camYaw: number) {
-    const f = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const r = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
-    const move = new THREE.Vector3();
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) move.add(f);
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) move.sub(f);
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) move.add(r);
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) move.sub(r);
+    _f.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+    _r.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+    const move = _move.set(0, 0, 0);
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) move.add(_f);
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) move.sub(_f);
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) move.add(_r);
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) move.sub(_r);
 
     const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     this.isRunningNow = running;
@@ -304,6 +312,7 @@ export class Player {
 
     if (this.jumpBuffer > 0 && this.coyote > 0) {
       this.vel.y = JUMP;
+      this.onJump?.();
       this.jumpBuffer = 0;
       this.coyote = 0;
       this.groundTime = 0;

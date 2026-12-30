@@ -5,6 +5,7 @@ import { setupLighting } from './world/lighting';
 import { createDynamicEnvironment } from './world/reflections';
 import { Player } from './player';
 import { createPostFX, CameraDirector } from './cinematic';
+import { SpatialAudio } from './audio';
 
 async function init() {
   await RAPIER.init();
@@ -36,7 +37,24 @@ async function init() {
   const player = new Player(scene, world);
   const postFX = createPostFX(renderer, scene, camera);
   const director = new CameraDirector(camera, world);
-  player.onLand = () => director.impact(0.28);
+  const audio = new SpatialAudio();
+  const lampPositions: [number, number, number][] = lamps.map(
+    (l) => [l.position.x, l.position.y, l.position.z],
+  );
+
+  player.onLand = () => {
+    director.impact(0.28);
+    const p = player.position;
+    audio.land(p.x, p.y - 0.9, p.z);
+  };
+  player.onStep = (running) => {
+    const p = player.position;
+    audio.footstep(running, p.x, p.y - 0.9, p.z);
+  };
+  player.onJump = () => {
+    const p = player.position;
+    audio.jump(p.x, p.y - 0.9, p.z);
+  };
 
   // T dabane par waqt badlein: subah / shaam / sandhya
   const toast = document.getElementById('toast')!;
@@ -54,10 +72,14 @@ async function init() {
     if (e.code === 'KeyT') {
       showToast(labels[lighting.cyclePreset()]);
       postFX.applyPreset(lighting.preset);
+      audio.setPreset(lighting.preset);
       reflections.refresh(); // naye waqt ki roshni ke saath reflections dobara bake karo
     }
     if (e.code === 'KeyC') {
       showToast(director.toggle() ? '🎬 सिनेमैटिक मोड' : '🎥 सामान्य कैमरा');
+    }
+    if (e.code === 'KeyM') {
+      showToast(audio.toggleMute() ? '🔇 आवाज़ बंद' : '🔊 आवाज़ चालू');
     }
   });
   showToast(labels[lighting.preset]);
@@ -67,6 +89,7 @@ async function init() {
   let camPitch = 0.32;
   const hint = document.getElementById('hint')!;
   renderer.domElement.addEventListener('click', () => {
+    audio.init(lampPositions);
     renderer.domElement.requestPointerLock();
   });
   document.addEventListener('pointerlockchange', () => {
@@ -105,6 +128,7 @@ async function init() {
     reflections.update(dt);
 
     director.update(dt, player, camYaw, camPitch);
+    audio.update(dt, camera, player.position);
     postFX.render(dt, director.blend);
   }
   loop();

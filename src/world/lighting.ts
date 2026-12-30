@@ -119,13 +119,17 @@ export function setupLighting(
 
   let probe: THREE.LightProbe | null = null;
   let envRT: THREE.WebGLRenderTarget | null = null;
+  let bakeId = 0;
 
   function bakeGI() {
+    const id = ++bakeId;
     const tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
     cubeCam.update(renderer, envScene);
     renderer.toneMapping = tm;
     LightProbeGenerator.fromCubeRenderTarget(renderer, cubeRT).then((p) => {
+      // QC: tez preset switching mein purana async probe kabhi na lage
+      if (id !== bakeId) { p.dispose(); return; }
       if (probe) { scene.remove(probe); probe.dispose(); }
       p.intensity = 0.85;
       scene.add(p);

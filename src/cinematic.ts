@@ -150,6 +150,8 @@ export class CameraDirector {
   private world: RAPIER.World;
   private rayOrigin = new THREE.Vector3();
   private rayDir = new THREE.Vector3();
+  private desired = new THREE.Vector3();
+  private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
 
   constructor(camera: THREE.PerspectiveCamera, world: RAPIER.World) {
     this.camera = camera;
@@ -193,16 +195,17 @@ export class CameraDirector {
 
     // Wall clipping se bachne ke liye raycast
     let safeDist = dist;
-    const ray = new RAPIER.Ray(this.rayOrigin, this.rayDir);
-    const hit = this.world.castRay(ray, dist, true, undefined, undefined, player.collider);
+    this.ray.origin = this.rayOrigin;
+    this.ray.dir = this.rayDir;
+    const hit = this.world.castRay(this.ray, dist, true, undefined, undefined, player.collider);
     if (hit) safeDist = Math.max(1.6, hit.timeOfImpact - 0.35);
 
-    const desired = new THREE.Vector3(
+    this.desired.set(
       this.rayOrigin.x + this.rayDir.x * safeDist,
       this.rayOrigin.y + this.rayDir.y * safeDist,
       this.rayOrigin.z + this.rayDir.z * safeDist,
     );
-    this.pos.lerp(desired, 1 - Math.exp(-10 * dt));
+    this.pos.lerp(this.desired, 1 - Math.exp(-10 * dt));
 
     // Dynamic FOV — daudne aur cinema mode par wider
     const targetFov = 60 + (running ? 6.5 : 0) + this.blend * 5;
