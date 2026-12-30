@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Havelis } from './haveli';
 import { createSign } from './sign';
-import { groundMaterial, streetMaterial, wallMaterial, aoTexture, aoSpotTexture, glowTexture } from './textures';
+import { groundMaterial, wallMaterial, aoTexture, aoSpotTexture, glowTexture } from './textures';
+import { createWetStreet, createWaterKund } from './reflections';
 
 export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   const sign = createSign(scene);
@@ -28,15 +29,8 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   scene.add(ground);
   world.createCollider(RAPIER.ColliderDesc.cuboid(45, 0.5, 65).setTranslation(0, -0.5, -5));
 
-  // ---- Gali (street) ----
-  const street = new THREE.Mesh(
-    new THREE.PlaneGeometry(15, 100),
-    streetMaterial(),
-  );
-  street.rotation.x = -Math.PI / 2;
-  street.position.set(0, 0.02, -5);
-  street.receiveShadow = true;
-  scene.add(street);
+  // ---- Gali (street) — geela pathar, asli planar reflections ke saath ----
+  const wetStreet = createWetStreet(scene);
 
   // Havelis aur dukanein
   const names = ['भुजिया भंडार', 'रसगुल्ला घर', 'कचौरी', 'मोजड़ी'];
@@ -90,6 +84,9 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
     scene.add(leaf);
   }
 
+  // Chowk mein paani ka kund — dynamic cubemap reflections
+  const waterKund = createWaterKund(scene, world);
+
   // Ped ke neeche bhi contact AO
   const treeAO = new THREE.Mesh(aoCircle, aoSpotMat);
   treeAO.rotation.x = -Math.PI / 2;
@@ -130,5 +127,5 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
     lamps.push(light);
   });
 
-  return { lamps };
+  return { lamps, wetStreet, waterKund };
 }

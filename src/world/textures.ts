@@ -254,6 +254,11 @@ export function groundMaterial() {
   return setRepeat(m, 10, 14);
 }
 
+/** Wet reflector shader ke liye pathar ka albedo (repeat shader mein hota hai). */
+export function streetAlbedoTexture() {
+  return toTexture(street(), 1);
+}
+
 export function streetMaterial() {
   const m = pbr({ map: toTexture(street(), 1), roughness: 1, roughBase: 220, roughSpread: 30, bump: 0.7, envMapIntensity: 0.4 });
   return setRepeat(m, 2, 14);

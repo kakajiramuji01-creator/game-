@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { buildMap } from './world/map';
 import { setupLighting } from './world/lighting';
+import { createDynamicEnvironment } from './world/reflections';
 import { Player } from './player';
 
 async function init() {
@@ -27,8 +28,10 @@ async function init() {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = 1 / 60;
 
-  const { lamps } = buildMap(scene, world);
+  const { lamps, wetStreet, waterKund } = buildMap(scene, world);
   const lighting = setupLighting(scene, renderer, lamps);
+  const reflections = createDynamicEnvironment(renderer, scene, [wetStreet.reflector]);
+  reflections.refresh();
   const player = new Player(scene, world);
 
   // T dabane par waqt badlein: subah / shaam / sandhya
@@ -44,7 +47,10 @@ async function init() {
     toastTimer = window.setTimeout(() => { toast.style.opacity = '0'; }, 2200);
   }
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyT') showToast(labels[lighting.cyclePreset()]);
+    if (e.code === 'KeyT') {
+      showToast(labels[lighting.cyclePreset()]);
+      reflections.refresh(); // naye waqt ki roshni ke saath reflections dobara bake karo
+    }
   });
   showToast(labels[lighting.preset]);
 
@@ -75,6 +81,7 @@ async function init() {
 
   const camTarget = new THREE.Vector3();
   const camPos = new THREE.Vector3();
+  const sunDir = new THREE.Vector3();
   const clock = new THREE.Clock();
 
   function loop() {
@@ -84,10 +91,14 @@ async function init() {
     world.step();
 
     player.update(camYaw);
+    lighting.followPlayer(player.position.x, player.position.z);
+    sunDir.subVectors(lighting.sun.position, lighting.sun.target.position).normalize();
+    wetStreet.update(clock.elapsedTime, sunDir, lighting.sun.color);
+    waterKund.update(dt);
+    reflections.update(dt);
 
     // Teesre vyakti wala camera (third-person follow)
     const p = player.position;
-    lighting.followPlayer(p.x, p.z);
     camTarget.set(p.x, p.y + 1.1, p.z);
     const dist = 7;
     camPos.set(
