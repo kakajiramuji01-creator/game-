@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createHaveliMaterials } from './textures';
 
 const colors = {
   stone: 0xa9544a, light: 0xc4766a, dark: 0x7a3a33, wood: 0x8a4f2a,
@@ -113,9 +114,9 @@ export class Havelis {
   }
 
   addTo(scene: THREE.Scene) {
+    const mats = createHaveliMaterials();
     for (const [name, list] of this.parts) {
-      const mesh = new THREE.Mesh(mergeGeometries(list),
-        new THREE.MeshStandardMaterial({ color: colors[name], roughness: 0.85 }));
+      const mesh = new THREE.Mesh(mergeGeometries(list), mats[name]);
       mesh.castShadow = mesh.receiveShadow = true;
       scene.add(mesh);
     }

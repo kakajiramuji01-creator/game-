@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Havelis } from './haveli';
 import { createSign } from './sign';
+import { groundMaterial, streetMaterial, wallMaterial } from './textures';
 
 export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   const sign = createSign(scene);
@@ -9,7 +10,7 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   // ---- Zameen (ground) ----
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(90, 130),
-    new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 1 }),
+    groundMaterial(),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, 0, -5);
@@ -20,7 +21,7 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   // ---- Gali (street) ----
   const street = new THREE.Mesh(
     new THREE.PlaneGeometry(15, 100),
-    new THREE.MeshStandardMaterial({ color: 0x8f8578, roughness: 1 }),
+    streetMaterial(),
   );
   street.rotation.x = -Math.PI / 2;
   street.position.set(0, 0.02, -5);
@@ -44,7 +45,7 @@ export function buildMap(scene: THREE.Scene, world: RAPIER.World) {
   havelis.addTo(scene);
 
   // ---- Map ki boundary (kinare ki deewarein) ----
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xc4766a, roughness: 0.9 });
+  const wallMat = wallMaterial();
   const wallGeo = new THREE.BoxGeometry(18, 2.2, 0.6);
   for (const z of [40, -50]) {
     const wall = new THREE.Mesh(wallGeo, wallMat);

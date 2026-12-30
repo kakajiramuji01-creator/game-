@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { buildMap } from './world/map';
 import { Player } from './player';
@@ -12,18 +13,24 @@ async function init() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
   document.getElementById('app')!.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x87b5d6);
   scene.fog = new THREE.Fog(0x87b5d6, 45, 130);
 
+  // PBR environment map — materials ko asli reflections / ambient roshni milti hai
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
+
   const camera = new THREE.PerspectiveCamera(
     60, window.innerWidth / window.innerHeight, 0.1, 300,
   );
 
   // Roshni — din ka aasman
-  scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x8a7a5a, 0.9));
+  scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x8a7a5a, 0.6));
   const sun = new THREE.DirectionalLight(0xfff2d8, 2.2);
   sun.position.set(30, 50, 20);
   sun.castShadow = true;

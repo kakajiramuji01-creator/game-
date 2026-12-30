@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { woodMaterial } from './textures';
 
 /** Dukaan ka board (sign) banata hai — canvas par Hindi naam likha hota hai. */
 export function createSign(scene: THREE.Scene) {
@@ -22,8 +23,10 @@ export function createSign(scene: THREE.Scene) {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
 
-    const side = new THREE.MeshStandardMaterial({ color: 0x8a4f2a, roughness: 0.85 });
-    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+    const side = woodMaterial();
+    const face = new THREE.MeshStandardMaterial({
+      map: tex, roughness: 0.55, metalness: 0, envMapIntensity: 0.6,
+    });
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(2.6, 0.65, 0.08),
       [side, side, side, side, face, side],
